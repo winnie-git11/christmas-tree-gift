@@ -35,8 +35,9 @@ body {
 button { font-family: inherit; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--foil); outline-offset: 3px; }
 
-#gl, #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#gl, #fx, #introFx { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 #gl { z-index: 0; background: #020405; }
+#introFx { z-index: 2; pointer-events: none; }
 #fx { z-index: 2; pointer-events: none; }
 .vignette {
   position: fixed; inset: 0; z-index: 3; pointer-events: none;
@@ -531,6 +532,7 @@ details.lib summary i { font-family: var(--font-display); font-style: italic; fo
 <body>
 <div id="app">
   <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="introFx" aria-hidden="true"></canvas>
   <canvas id="fx" aria-hidden="true"></canvas>
   <div class="vignette" aria-hidden="true"></div>
 
@@ -2981,6 +2983,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   let snowGeo = null, snowMat = null, snowPts = null, flakes = [];
   let sleighGroup = null, caravanMesh = null, giftMeshes = [], giftScreens = [];
   let introBox = null, introGlow = null, introBoxTex = null, introBase = { x: 0, y: 0, z: 0 }, nebMats = [];
+  // the entrance sparkles (ribbon & halo) live on their own overlay canvas without the long-exposure trail buffer,
+  // so fast expanding sparkles never smear into streaks (fireworks keep their trail buffer on #fx)
+  let introCv = document.getElementById('introFx'), introCtx = introCv ? introCv.getContext('2d') : null, introDpr = 1, introW = 1, introH = 1;
   let dist = 17.4, camBaseY = 4.55, camLookY = 3.78;
   let camPar = { x: 0, y: 0 }, camParT = { x: 0, y: 0 }, lastPointer = -10;
   // entrance timeline (seconds since page open):
@@ -3517,6 +3522,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     pointsMat.uniforms.uPxPerWorld.value = pxPerWorld;
     if (snowMat) snowMat.uniforms.uPxPerWorld.value = pxPerWorld;
     if (fx) { fx.resize(w, h, dpr); fx.density = state.tier === 'high' ? 1 : state.tier === 'mid' ? 0.78 : 0.55; }
+    if (introCv && fx) { introDpr = fx.dpr; introW = w; introH = h; introCv.width = Math.max(2, Math.round(w * introDpr)); introCv.height = Math.max(2, Math.round(h * introDpr)); }
 
     // ---- stage layout: sleigh rests at the bottom-right of the tree, box sits under the tree centre ----
     layout.port = port;
@@ -3887,9 +3893,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     return 'rgb(255,252,244)';
   }
   function drawIntroFX(e) {
-    if (!fx || reduceMotion || !fx.W) return;
-    const W = fx.W, H = fx.H, s = Math.min(W, H), cx = W * 0.5, cy = H * 0.5;
-    const ctx = fx.ctx, dpr = fx.dpr, D = getIntroFx();
+    if (!introCv || !introCtx) return;
+    const ctx = introCtx, dpr = introDpr, W = introW, H = introH;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, introCv.width, introCv.height);
+    if (reduceMotion || !fx || !W) return;
+    const s = Math.min(W, H), cx = W * 0.5, cy = H * 0.5, D = getIntroFx();
     const white = D.white;
     ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
